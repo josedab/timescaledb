@@ -40,6 +40,7 @@
 #include "debug_assert.h"
 #include "debug_point.h"
 #include "guc.h"
+#include "memcontext_util.h"
 #include "nodes/modify_hypertable.h"
 #include "ts_catalog/array_utils.h"
 #include "ts_catalog/catalog.h"
@@ -468,6 +469,7 @@ compress_chunk(Oid in_table, Oid out_table, int insert_options)
 	if (matched_index_rel != NULL)
 	{
 		int64 nrows_processed = 0;
+		BatchMemoryContext bmc;
 
 		elog(ts_guc_debug_compression_path_info ? INFO : DEBUG1,
 			 "using index \"%s\" to scan rows for converting to columnstore",
@@ -478,15 +480,24 @@ compress_chunk(Oid in_table, Oid out_table, int insert_options)
 		slot = table_slot_create(in_rel, NULL);
 		index_rescan(index_scan, NULL, 0, NULL, 0);
 		report_reltuples = calculate_reltuples_to_report(in_rel->rd_rel->reltuples);
+
+		/* Initialize batch memory context for periodic reset to bound memory usage */
+		batch_memory_context_init(&bmc, ts_guc_memory_reset_batch_size, "IndexScanCompressionBatch");
+
 		while (index_getnext_slot(index_scan, indexscan_direction, slot))
 		{
+			batch_memory_context_begin_item(&bmc);
 			row_compressor_process_ordered_slot(&row_compressor, slot, &writer);
+			batch_memory_context_end_item(&bmc);
+
 			if ((++nrows_processed % report_reltuples) == 0)
 				elog(DEBUG2,
 					 "converted " INT64_FORMAT " rows to columnstore from \"%s\"",
 					 nrows_processed,
 					 RelationGetRelationName(in_rel));
 		}
+
+		batch_memory_context_finish(&bmc);
 
 		if (row_compressor.rows_compressed_into_current_value > 0)
 			row_compressor_flush(&row_compressor, &writer, true);
@@ -1015,8 +1026,12 @@ row_compressor_append_sorted_rows(RowCompressor *row_compressor, Tuplesortstate 
 	TupleTableSlot *slot = MakeTupleTableSlot(row_compressor->in_desc, &TTSOpsMinimalTuple);
 	int64 nrows_processed = 0;
 	int64 report_reltuples;
+	BatchMemoryContext bmc;
 
 	report_reltuples = calculate_reltuples_to_report(in_rel->rd_rel->reltuples);
+
+	/* Initialize batch memory context for periodic reset to bound memory usage */
+	batch_memory_context_init(&bmc, ts_guc_memory_reset_batch_size, "CompressionBatch");
 
 	while (tuplesort_gettupleslot(sorted_rel,
 								  true /*=forward*/,
@@ -1024,13 +1039,18 @@ row_compressor_append_sorted_rows(RowCompressor *row_compressor, Tuplesortstate 
 								  slot,
 								  NULL /*=abbrev*/))
 	{
+		batch_memory_context_begin_item(&bmc);
 		row_compressor_process_ordered_slot(row_compressor, slot, writer);
+		batch_memory_context_end_item(&bmc);
+
 		if ((++nrows_processed % report_reltuples) == 0)
 			elog(DEBUG2,
 				 "compressed " INT64_FORMAT " rows from \"%s\"",
 				 nrows_processed,
 				 RelationGetRelationName(in_rel));
 	}
+
+	batch_memory_context_finish(&bmc);
 
 	if (row_compressor->rows_compressed_into_current_value > 0)
 		row_compressor_flush(row_compressor, writer, true);

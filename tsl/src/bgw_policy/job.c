@@ -57,6 +57,7 @@
 #include "dimension_slice.h"
 #include "guc.h"
 #include "job.h"
+#include "memcontext_util.h"
 #include "jsonb_utils.h"
 #include "reorder.h"
 #include "utils.h"
@@ -402,6 +403,11 @@ policy_refresh_cagg_execute(int32 job_id, Jsonb *config)
 
 	ListCell *lc;
 	int32 processing_batch = 0;
+	BatchMemoryContext bmc;
+
+	/* Initialize batch memory context for periodic reset to bound memory usage */
+	batch_memory_context_init(&bmc, ts_guc_memory_reset_batch_size, "CaggRefreshBatch");
+
 	foreach (lc, refresh_window_list)
 	{
 		InternalTimeRange *refresh_window = (InternalTimeRange *) lfirst(lc);
@@ -411,6 +417,7 @@ policy_refresh_cagg_execute(int32 job_id, Jsonb *config)
 			 ts_internal_to_time_string(refresh_window->start, refresh_window->type),
 			 ts_internal_to_time_string(refresh_window->end, refresh_window->type));
 
+		batch_memory_context_begin_item(&bmc);
 		context.processing_batch = ++processing_batch;
 		continuous_agg_refresh_internal(policy_data.cagg,
 										refresh_window,
@@ -421,6 +428,8 @@ policy_refresh_cagg_execute(int32 job_id, Jsonb *config)
 										false, /* force */
 										policy_data.process_hypertable_invalidations,
 										extend_last_bucket);
+		batch_memory_context_end_item(&bmc);
+
 		if (processing_batch >= policy_data.max_batches_per_execution &&
 			processing_batch < context.number_of_batches &&
 			policy_data.max_batches_per_execution > 0)
@@ -432,6 +441,8 @@ policy_refresh_cagg_execute(int32 job_id, Jsonb *config)
 			break;
 		}
 	}
+
+	batch_memory_context_finish(&bmc);
 
 	if (!policy_data.include_tiered_data_isnull)
 	{

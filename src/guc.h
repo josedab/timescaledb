@@ -113,6 +113,7 @@ extern TSDLLEXPORT bool ts_guc_auto_sparse_indexes;
 extern TSDLLEXPORT bool ts_guc_enable_sparse_index_bloom;
 extern TSDLLEXPORT bool ts_guc_enable_columnarscan;
 extern TSDLLEXPORT int ts_guc_bgw_log_level;
+extern TSDLLEXPORT int ts_guc_memory_reset_batch_size;
 
 /*
  * Exit code to use when scheduler exits.

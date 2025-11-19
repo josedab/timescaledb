@@ -135,6 +135,7 @@ TSDLLEXPORT bool ts_guc_enable_skip_scan = true;
 #if PG16_GE
 TSDLLEXPORT bool ts_guc_enable_skip_scan_for_distinct_aggregates = true;
 #endif
+TSDLLEXPORT int ts_guc_memory_reset_batch_size = 1000;
 TSDLLEXPORT bool ts_guc_enable_compressed_skip_scan = true;
 TSDLLEXPORT bool ts_guc_enable_multikey_skip_scan = true;
 TSDLLEXPORT double ts_guc_skip_scan_run_cost_multiplier = 1.0;
@@ -1157,6 +1158,20 @@ _guc_init(void)
 							0,
 							NULL,
 							assign_max_cached_chunks_per_hypertable_hook,
+							NULL);
+
+	DefineCustomIntVariable(MAKE_EXTOPTION("memory_reset_batch_size"),
+							"Number of items to process before memory context reset",
+							"Controls how many items are processed before resetting the memory "
+							"context during batch operations to bound memory usage",
+							&ts_guc_memory_reset_batch_size,
+							1000,
+							100,
+							100000,
+							PGC_USERSET,
+							0,
+							NULL,
+							NULL,
 							NULL);
 
 	DefineCustomBoolVariable(MAKE_EXTOPTION("enable_job_execution_logging"),
