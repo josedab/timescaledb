@@ -41,6 +41,7 @@
 #include "debug_point.h"
 #include "guc.h"
 #include "nodes/modify_hypertable.h"
+#include "adaptive_selection.h"
 #include "ts_catalog/array_utils.h"
 #include "ts_catalog/catalog.h"
 #include "ts_catalog/compression_settings.h"
@@ -463,7 +464,8 @@ compress_chunk(Oid in_table, Oid out_table, int insert_options)
 	row_compressor_init(&row_compressor,
 						settings,
 						RelationGetDescr(in_rel),
-						RelationGetDescr(out_rel));
+						RelationGetDescr(out_rel),
+						in_rel);
 
 	if (matched_index_rel != NULL)
 	{
@@ -767,9 +769,11 @@ get_compressed_chunk_index(ResultRelInfo *resultRelInfo, const CompressionSettin
 
 static void
 build_column_map(const CompressionSettings *settings, const TupleDesc in_desc,
-				 const TupleDesc out_desc, PerColumn **pcolumns, int16 **pmap)
+				 const TupleDesc out_desc, PerColumn **pcolumns, int16 **pmap,
+				 Relation in_rel)
 {
 	Oid compressed_data_type_oid = ts_custom_type_cache_get(CUSTOM_TYPE_COMPRESSED_DATA)->type_oid;
+	bool use_adaptive = ts_guc_enable_adaptive_compression_selection && (in_rel != NULL);
 
 	PerColumn *columns = palloc0(sizeof(PerColumn) * in_desc->natts);
 	int16 *map = palloc0(sizeof(int16) * in_desc->natts);
@@ -844,8 +848,18 @@ build_column_map(const CompressionSettings *settings, const TupleDesc in_desc,
 					batch_metadata_builder_bloom1_create(attr->atttypid, bloom_attr_offset);
 			}
 
+			Compressor *col_compressor;
+			if (use_adaptive)
+			{
+				col_compressor = adaptive_compressor_for_column(in_rel, attr->attnum, attr->atttypid);
+			}
+			else
+			{
+				col_compressor = compressor_for_type(attr->atttypid);
+			}
+
 			*column = (PerColumn){
-				.compressor = compressor_for_type(attr->atttypid),
+				.compressor = col_compressor,
 				.metadata_builder = batch_minmax_builder,
 				.segmentby_column_index = -1,
 			};
@@ -951,7 +965,7 @@ tsl_compressor_init(Relation in_rel, BulkWriter **bulk_writer, bool sort)
 	CompressionSettings *settings = ts_compression_settings_get(in_rel->rd_id);
 	Relation out_rel = table_open(settings->fd.compress_relid, RowExclusiveLock);
 	*bulk_writer = bulk_writer_alloc(out_rel, 0);
-	row_compressor_init(compressor, settings, RelationGetDescr(in_rel), RelationGetDescr(out_rel));
+	row_compressor_init(compressor, settings, RelationGetDescr(in_rel), RelationGetDescr(out_rel), in_rel);
 
 	if (sort)
 		compressor->sort_state = compression_create_tuplesort_state(settings, in_rel);
@@ -964,7 +978,8 @@ tsl_compressor_init(Relation in_rel, BulkWriter **bulk_writer, bool sort)
  ********************/
 void
 row_compressor_init(RowCompressor *row_compressor, const CompressionSettings *settings,
-					const TupleDesc noncompressed_tupdesc, const TupleDesc compressed_tupdesc)
+					const TupleDesc noncompressed_tupdesc, const TupleDesc compressed_tupdesc,
+					Relation in_rel)
 {
 	Name count_metadata_name = DatumGetName(
 		DirectFunctionCall1(namein, CStringGetDatum(COMPRESSION_COLUMN_METADATA_COUNT_NAME)));
@@ -999,7 +1014,8 @@ row_compressor_init(RowCompressor *row_compressor, const CompressionSettings *se
 					 noncompressed_tupdesc,
 					 compressed_tupdesc,
 					 &row_compressor->per_column,
-					 &row_compressor->uncompressed_col_to_compressed_col);
+					 &row_compressor->uncompressed_col_to_compressed_col,
+					 in_rel);
 
 	/* If we have dictionary or array compressors, we have to check compressor size so we don't end
 	 * up going over allocation limit */

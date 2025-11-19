@@ -1,4 +1,5 @@
 set(SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/adaptive_selection.c
     ${CMAKE_CURRENT_SOURCE_DIR}/api.c
     ${CMAKE_CURRENT_SOURCE_DIR}/batch_metadata_builder_bloom1.c
     ${CMAKE_CURRENT_SOURCE_DIR}/batch_metadata_builder_minmax.c

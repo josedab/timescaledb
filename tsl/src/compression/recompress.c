@@ -311,7 +311,8 @@ recompress_chunk_segmentwise_impl(Chunk *uncompressed_chunk)
 	row_compressor_init(&row_compressor,
 						settings,
 						RelationGetDescr(uncompressed_chunk_rel),
-						RelationGetDescr(compressed_chunk_rel));
+						RelationGetDescr(compressed_chunk_rel),
+						uncompressed_chunk_rel);
 
 	BulkWriter writer = bulk_writer_build(compressed_chunk_rel, 0);
 	Oid index_oid = get_compressed_chunk_index(writer.indexstate, settings);
@@ -699,7 +700,8 @@ perform_recompression(RecompressContext *recompress_ctx, Relation compressed_chu
 	row_compressor_init(&row_compressor,
 						new_settings,
 						RelationGetDescr(uncompressed_chunk_rel),
-						RelationGetDescr(new_compressed_chunk_rel));
+						RelationGetDescr(new_compressed_chunk_rel),
+						uncompressed_chunk_rel);
 
 	writer = bulk_writer_build(new_compressed_chunk_rel, 0);
 	compressed_slot = table_slot_create(compressed_chunk_rel, NULL);

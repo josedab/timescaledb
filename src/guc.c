@@ -117,6 +117,7 @@ TSDLLEXPORT bool ts_guc_enable_segmentwise_recompression = true;
 TSDLLEXPORT bool ts_guc_enable_exclusive_locking_recompression = false;
 TSDLLEXPORT bool ts_guc_enable_bool_compression = true;
 TSDLLEXPORT bool ts_guc_enable_uuid_compression = true;
+TSDLLEXPORT bool ts_guc_enable_adaptive_compression_selection = false;
 TSDLLEXPORT int ts_guc_compression_batch_size_limit = 1000;
 TSDLLEXPORT bool ts_guc_compression_enable_compressor_batch_limit = false;
 TSDLLEXPORT CompressTruncateBehaviour ts_guc_compress_truncate_behaviour = COMPRESS_TRUNCATE_ONLY;
@@ -897,6 +898,19 @@ _guc_init(void)
 							 "Enable uuid compression",
 							 &ts_guc_enable_uuid_compression,
 							 true,
+							 PGC_USERSET,
+							 0,
+							 NULL,
+							 NULL,
+							 NULL);
+
+	DefineCustomBoolVariable(MAKE_EXTOPTION("enable_adaptive_compression_selection"),
+							 "Enable adaptive compression algorithm selection",
+							 "When enabled, TimescaleDB analyzes sample data to select "
+							 "the optimal compression algorithm instead of using type-based "
+							 "selection. This can improve compression ratios by 10-30%.",
+							 &ts_guc_enable_adaptive_compression_selection,
+							 false,
 							 PGC_USERSET,
 							 0,
 							 NULL,

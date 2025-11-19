@@ -425,7 +425,8 @@ route_next_compressed_tuple(TupleTableSlot *slot, SplitContext *scontext, int *r
 			row_compressor_init(&rws->compressor,
 								csettings,
 								csp->noncompressed_tupdesc,
-								RelationGetDescr(scontext->rws[i].targetrel));
+								RelationGetDescr(scontext->rws[i].targetrel),
+								NULL);
 		}
 
 		/*

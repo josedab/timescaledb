@@ -369,7 +369,8 @@ extern Tuplesortstate *compression_create_tuplesort_state(CompressionSettings *s
 														  Relation rel);
 extern void row_compressor_init(RowCompressor *row_compressor, const CompressionSettings *settings,
 								const TupleDesc noncompressed_tupdesc,
-								const TupleDesc compressed_tupdesc);
+								const TupleDesc compressed_tupdesc,
+								Relation in_rel);
 
 RowCompressor *row_compressor_alloc(void);
 extern RowCompressor *tsl_compressor_init(Relation in_rel, BulkWriter **bulk_writer, bool sort);
