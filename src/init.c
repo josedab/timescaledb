@@ -35,6 +35,11 @@ extern void _cache_invalidate_fini(void);
 extern void _planner_init(void);
 extern void _planner_fini(void);
 
+extern void ts_exclusion_cache_init(void);
+extern void ts_exclusion_cache_fini(void);
+extern void ts_path_template_cache_init(void);
+extern void ts_path_template_cache_fini(void);
+
 extern void _process_utility_init(void);
 extern void _process_utility_fini(void);
 
@@ -79,6 +84,8 @@ cleanup_on_pg_proc_exit(int code, Datum arg)
 	_conn_plain_fini();
 	_process_utility_fini();
 	_event_trigger_fini();
+	ts_path_template_cache_fini();
+	ts_exclusion_cache_fini();
 	_planner_fini();
 	_cache_invalidate_fini();
 	_hypertable_cache_fini();
@@ -108,6 +115,8 @@ _PG_init(void)
 	_hypertable_cache_init();
 	_cache_invalidate_init();
 	_planner_init();
+	ts_exclusion_cache_init();
+	ts_path_template_cache_init();
 	_constraint_aware_append_init();
 	_chunk_append_init();
 	_event_trigger_init();

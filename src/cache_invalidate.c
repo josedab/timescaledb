@@ -21,6 +21,8 @@
 #include "bgw/scheduler.h"
 #include "cache_invalidate.h"
 #include "cross_module_fn.h"
+#include "planner/exclusion_cache.h"
+#include "planner/path_template_cache.h"
 
 /*
  * Notes on the way cache invalidation works.
@@ -58,6 +60,8 @@ cache_invalidate_relcache_all(void)
 {
 	ts_hypertable_cache_invalidate_callback();
 	ts_bgw_job_cache_invalidate_callback();
+	ts_exclusion_cache_invalidate_all();
+	ts_path_template_cache_invalidate_all();
 }
 
 static Oid hypertable_proxy_table_oid = InvalidOid;

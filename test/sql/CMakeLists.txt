@@ -42,6 +42,7 @@ set(TEST_FILES
     pg_join.sql
     plain.sql
     plan_hypertable_inline.sql
+    incremental_planning.sql
     query.sql
     relocate_extension.sql
     reloptions.sql

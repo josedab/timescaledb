@@ -113,6 +113,8 @@ TSDLLEXPORT bool ts_guc_enable_bulk_decompression = true;
 TSDLLEXPORT bool ts_guc_auto_sparse_indexes = true;
 TSDLLEXPORT bool ts_guc_enable_sparse_index_bloom = true;
 bool ts_guc_enable_chunk_skipping = false;
+TSDLLEXPORT bool ts_guc_enable_incremental_planning = true;
+TSDLLEXPORT int ts_guc_planning_cache_size = 64;
 TSDLLEXPORT bool ts_guc_enable_segmentwise_recompression = true;
 TSDLLEXPORT bool ts_guc_enable_exclusive_locking_recompression = false;
 TSDLLEXPORT bool ts_guc_enable_bool_compression = true;
@@ -858,6 +860,33 @@ _guc_init(void)
 							 NULL,
 							 NULL,
 							 NULL);
+
+	DefineCustomBoolVariable(MAKE_EXTOPTION("enable_incremental_planning"),
+							 "Enable incremental query planning cache",
+							 "Enable caching of chunk exclusion and path planning results to "
+							 "reduce planning time for hypertables with many chunks",
+							 &ts_guc_enable_incremental_planning,
+							 true,
+							 PGC_USERSET,
+							 0,
+							 NULL,
+							 NULL,
+							 NULL);
+
+	DefineCustomIntVariable(MAKE_EXTOPTION("planning_cache_size"),
+							"Size of planning cache in MB",
+							"Maximum memory to use for caching planning results. "
+							"Larger values can improve planning performance for hypertables "
+							"with many chunks.",
+							&ts_guc_planning_cache_size,
+							64,
+							1,
+							1024,
+							PGC_USERSET,
+							0,
+							NULL,
+							NULL,
+							NULL);
 
 	DefineCustomBoolVariable(MAKE_EXTOPTION("enable_segmentwise_recompression"),
 							 "Enable segmentwise recompression functionality",

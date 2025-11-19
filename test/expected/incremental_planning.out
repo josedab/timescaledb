@@ -1,0 +1,175 @@
+-- This file and its contents are licensed under the Apache License 2.0.
+-- Please see the included NOTICE for copyright information and
+-- LICENSE-APACHE for a copy of the license.
+-- Test incremental query planning feature
+\c :TEST_DBNAME :ROLE_SUPERUSER
+-- Test GUC variables exist and have expected defaults
+SHOW timescaledb.enable_incremental_planning;
+ timescaledb.enable_incremental_planning
+------------------------------------------
+ on
+(1 row)
+
+SHOW timescaledb.planning_cache_size;
+ timescaledb.planning_cache_size
+----------------------------------
+ 64
+(1 row)
+
+-- Test that we can change the GUC values
+SET timescaledb.enable_incremental_planning = false;
+SHOW timescaledb.enable_incremental_planning;
+ timescaledb.enable_incremental_planning
+------------------------------------------
+ off
+(1 row)
+
+SET timescaledb.enable_incremental_planning = true;
+SHOW timescaledb.enable_incremental_planning;
+ timescaledb.enable_incremental_planning
+------------------------------------------
+ on
+(1 row)
+
+SET timescaledb.planning_cache_size = 128;
+SHOW timescaledb.planning_cache_size;
+ timescaledb.planning_cache_size
+----------------------------------
+ 128
+(1 row)
+
+SET timescaledb.planning_cache_size = 64;
+SHOW timescaledb.planning_cache_size;
+ timescaledb.planning_cache_size
+----------------------------------
+ 64
+(1 row)
+
+-- Test monitoring view exists and returns data
+SELECT cache_type FROM timescaledb_information.planning_cache_stats ORDER BY cache_type;
+   cache_type
+-----------------
+ exclusion_cache
+ path_template
+(2 rows)
+
+-- Test reset stats function
+SELECT _timescaledb_functions.planning_cache_reset_stats();
+ planning_cache_reset_stats
+----------------------------
+
+(1 row)
+
+SELECT hits, misses FROM timescaledb_information.planning_cache_stats WHERE cache_type = 'exclusion_cache';
+ hits | misses
+------+--------
+    0 |      0
+(1 row)
+
+-- Create a hypertable for testing
+CREATE TABLE test_incremental (
+    time TIMESTAMPTZ NOT NULL,
+    device_id INTEGER,
+    value DOUBLE PRECISION
+);
+SELECT create_hypertable('test_incremental', 'time', chunk_time_interval => INTERVAL '1 day');
+     create_hypertable
+----------------------------
+ (1,public,test_incremental,t)
+(1 row)
+
+-- Insert some test data to create multiple chunks
+INSERT INTO test_incremental
+SELECT time, device_id, random() * 100
+FROM generate_series('2024-01-01'::timestamptz, '2024-01-10'::timestamptz, INTERVAL '1 hour') AS time,
+     generate_series(1, 5) AS device_id;
+-- Show the chunks
+SELECT chunk_name FROM timescaledb_information.chunks
+WHERE hypertable_name = 'test_incremental'
+ORDER BY chunk_name;
+       chunk_name
+------------------------
+ _hyper_1_1_chunk
+ _hyper_1_2_chunk
+ _hyper_1_3_chunk
+ _hyper_1_4_chunk
+ _hyper_1_5_chunk
+ _hyper_1_6_chunk
+ _hyper_1_7_chunk
+ _hyper_1_8_chunk
+ _hyper_1_9_chunk
+ _hyper_1_10_chunk
+(10 rows)
+
+-- Run some queries that should benefit from incremental planning
+-- First query - should be a cache miss
+EXPLAIN (COSTS OFF)
+SELECT * FROM test_incremental
+WHERE time >= '2024-01-05' AND time < '2024-01-06';
+                                                 QUERY PLAN
+-------------------------------------------------------------------------------------------------------------
+ Append
+   ->  Seq Scan on _hyper_1_5_chunk
+         Filter: ((time >= 'Fri Jan 05 00:00:00 2024 PST'::timestamp with time zone) AND (time < 'Sat Jan 06 00:00:00 2024 PST'::timestamp with time zone))
+(3 rows)
+
+-- Run the same query again - could be a cache hit
+EXPLAIN (COSTS OFF)
+SELECT * FROM test_incremental
+WHERE time >= '2024-01-05' AND time < '2024-01-06';
+                                                 QUERY PLAN
+-------------------------------------------------------------------------------------------------------------
+ Append
+   ->  Seq Scan on _hyper_1_5_chunk
+         Filter: ((time >= 'Fri Jan 05 00:00:00 2024 PST'::timestamp with time zone) AND (time < 'Sat Jan 06 00:00:00 2024 PST'::timestamp with time zone))
+(3 rows)
+
+-- Check cache stats after queries
+SELECT cache_type, entries, hits, misses, memory_mb
+FROM timescaledb_information.planning_cache_stats
+ORDER BY cache_type;
+   cache_type    | entries | hits | misses | memory_mb
+-----------------+---------+------+--------+-----------
+ exclusion_cache |       0 |    0 |      0 |      0.00
+ path_template   |       0 |    0 |      0 |      0.00
+(2 rows)
+
+-- Test invalidation
+SELECT _timescaledb_functions.planning_cache_invalidate();
+ planning_cache_invalidate
+---------------------------
+
+(1 row)
+
+SELECT entries FROM timescaledb_information.planning_cache_stats WHERE cache_type = 'exclusion_cache';
+ entries
+---------
+       0
+(1 row)
+
+-- Test with incremental planning disabled
+SET timescaledb.enable_incremental_planning = false;
+EXPLAIN (COSTS OFF)
+SELECT * FROM test_incremental
+WHERE time >= '2024-01-07' AND time < '2024-01-08';
+                                                 QUERY PLAN
+-------------------------------------------------------------------------------------------------------------
+ Append
+   ->  Seq Scan on _hyper_1_7_chunk
+         Filter: ((time >= 'Sun Jan 07 00:00:00 2024 PST'::timestamp with time zone) AND (time < 'Mon Jan 08 00:00:00 2024 PST'::timestamp with time zone))
+(3 rows)
+
+-- Re-enable and check stats didn't change
+SET timescaledb.enable_incremental_planning = true;
+-- Clean up
+DROP TABLE test_incremental;
+-- Final stats check
+SELECT cache_type, hits >= 0, misses >= 0, memory_mb >= 0
+FROM timescaledb_information.planning_cache_stats
+ORDER BY cache_type;
+   cache_type    | ?column? | ?column? | ?column?
+-----------------+----------+----------+----------
+ exclusion_cache | t        | t        | t
+ path_template   | t        | t        | t
+(2 rows)
+

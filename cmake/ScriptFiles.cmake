@@ -44,6 +44,7 @@ set(SOURCE_FILES
     uuidv7.sql
     views.sql
     views_experimental.sql
+    planning_cache.sql
     gapfill.sql
     maintenance_utils.sql
     partialize_finalize.sql

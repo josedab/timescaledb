@@ -57,6 +57,8 @@
 #include "partialize.h"
 #include "partitioning.h"
 #include "planner.h"
+#include "planner/exclusion_cache.h"
+#include "planner/path_template_cache.h"
 #include "time_utils.h"
 #include "ts_catalog/array_utils.h"
 
