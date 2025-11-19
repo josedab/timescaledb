@@ -1,0 +1,124 @@
+%% TimescaleDB Module Dependencies
+%% Commit: 6b765f8d70a7d5db1396aa7b7ae5e7758f9c83e0
+
+graph TB
+    subgraph "PostgreSQL"
+        PG[PostgreSQL Server]
+    end
+
+    subgraph "Loader Layer"
+        LOADER[loader.c<br/>State Machine]
+    end
+
+    subgraph "Extension Layer"
+        EXT[extension.c<br/>Lifecycle]
+        GUC[guc.c<br/>Configuration]
+    end
+
+    subgraph "Core Services"
+        CACHE[cache.c<br/>Infrastructure]
+        HTCACHE[hypertable_cache.c<br/>HT Cache]
+        CATALOG[ts_catalog/<br/>Metadata]
+    end
+
+    subgraph "Data Management"
+        HT[hypertable.c]
+        CHUNK[chunk.c]
+        DIM[dimension.c]
+        SLICE[dimension_slice.c]
+    end
+
+    subgraph "Query Processing"
+        PU[process_utility.c<br/>DDL]
+        PLANNER[planner/planner.c<br/>Planning]
+        EXPAND[expand_hypertable.c<br/>Expansion]
+        PARTIAL[partialize.c<br/>Aggregates]
+    end
+
+    subgraph "Execution"
+        CA[chunk_append/<br/>Runtime Filter]
+        HM[hypertable_modify/<br/>DML]
+    end
+
+    subgraph "Background"
+        SCHED[bgw/scheduler.c]
+        JOB[bgw/job.c]
+    end
+
+    subgraph "Interface"
+        CMF[cross_module_fn.c<br/>Apache/TSL Bridge]
+    end
+
+    subgraph "TSL Features"
+        COMPRESS[compression/<br/>Columnar Storage]
+        CAGG[continuous_aggs/<br/>Incremental Views]
+        POLICY[bgw_policy/<br/>Automation]
+        GAPFILL[nodes/gapfill/]
+        SKIP[nodes/skip_scan/]
+        VECTOR[nodes/vector_agg/]
+    end
+
+    %% Dependencies
+    PG --> LOADER
+    LOADER --> EXT
+    EXT --> GUC
+    EXT --> CMF
+
+    GUC --> CACHE
+    CACHE --> HTCACHE
+    HTCACHE --> CATALOG
+
+    CATALOG --> HT
+    CATALOG --> CHUNK
+    CATALOG --> DIM
+    DIM --> SLICE
+
+    HT --> CHUNK
+    CHUNK --> SLICE
+
+    PU --> HT
+    PU --> CHUNK
+
+    PLANNER --> HTCACHE
+    PLANNER --> EXPAND
+    PLANNER --> PARTIAL
+    EXPAND --> CHUNK
+
+    CA --> CHUNK
+    HM --> CHUNK
+
+    SCHED --> JOB
+    JOB --> CMF
+
+    CMF --> COMPRESS
+    CMF --> CAGG
+    CMF --> POLICY
+    CMF --> GAPFILL
+    CMF --> SKIP
+    CMF --> VECTOR
+
+    POLICY --> JOB
+    CAGG --> CHUNK
+    COMPRESS --> CHUNK
+
+    classDef pg fill:#336791,color:white
+    classDef loader fill:#FF6B6B,color:white
+    classDef ext fill:#4ECDC4,color:black
+    classDef service fill:#45B7D1,color:white
+    classDef data fill:#96CEB4,color:black
+    classDef query fill:#FFEAA7,color:black
+    classDef exec fill:#DDA0DD,color:black
+    classDef bgw fill:#98D8C8,color:black
+    classDef interface fill:#F7DC6F,color:black
+    classDef tsl fill:#FDB515,color:black
+
+    class PG pg
+    class LOADER loader
+    class EXT,GUC ext
+    class CACHE,HTCACHE,CATALOG service
+    class HT,CHUNK,DIM,SLICE data
+    class PU,PLANNER,EXPAND,PARTIAL query
+    class CA,HM exec
+    class SCHED,JOB bgw
+    class CMF interface
+    class COMPRESS,CAGG,POLICY,GAPFILL,SKIP,VECTOR tsl

@@ -1,0 +1,90 @@
+%% TimescaleDB Compression Architecture
+%% Commit: 6b765f8d70a7d5db1396aa7b7ae5e7758f9c83e0
+
+graph TB
+    subgraph "Input: Uncompressed Chunk"
+        UC[Row-based Data<br/>Standard PostgreSQL Table]
+    end
+
+    subgraph "Compression Process"
+        subgraph "Grouping"
+            G1[Group by Segment Columns<br/>e.g., device_id]
+            G2[Sort by Order Columns<br/>e.g., time ASC]
+        end
+
+        subgraph "Batching"
+            B1[Create 1000-row Batches]
+            B2[Build Min/Max Metadata]
+        end
+
+        subgraph "Algorithm Selection"
+            AS[Type-based Algorithm Selection]
+
+            subgraph "Algorithms"
+                A1[DeltaDelta<br/>TIMESTAMPTZ, BIGINT<br/>95% reduction]
+                A2[Gorilla<br/>FLOAT8, FLOAT4<br/>85% reduction]
+                A3[Dictionary<br/>TEXT, VARCHAR<br/>Variable]
+                A4[Array<br/>Generic fallback<br/>Moderate]
+                A5[Bool/UUID<br/>Specialized<br/>Good]
+            end
+        end
+
+        subgraph "Output Assembly"
+            OA[Combine Compressed Columns]
+            OM[Store Metadata<br/>min, max, count]
+        end
+    end
+
+    subgraph "Output: Compressed Chunk"
+        CC[Columnar Storage<br/>Single Row per Segment]
+    end
+
+    %% Flow
+    UC --> G1
+    G1 --> G2
+    G2 --> B1
+    B1 --> B2
+    B2 --> AS
+
+    AS --> A1
+    AS --> A2
+    AS --> A3
+    AS --> A4
+    AS --> A5
+
+    A1 --> OA
+    A2 --> OA
+    A3 --> OA
+    A4 --> OA
+    A5 --> OA
+
+    OA --> OM
+    OM --> CC
+
+    classDef input fill:#E8F5E9,color:black
+    classDef process fill:#E3F2FD,color:black
+    classDef algo fill:#FFF3E0,color:black
+    classDef output fill:#F3E5F5,color:black
+
+    class UC input
+    class G1,G2,B1,B2,AS,OA,OM process
+    class A1,A2,A3,A4,A5 algo
+    class CC output
+
+---
+
+%% Decompression (Query) Flow
+graph LR
+    subgraph "Query with Decompression"
+        Q1[SELECT Query] --> Q2[Plan with<br/>DecompressChunk]
+        Q2 --> Q3[Read Compressed<br/>Segment]
+        Q3 --> Q4{Check Min/Max<br/>Metadata}
+        Q4 -->|Skip| Q5[Next Segment]
+        Q4 -->|Match| Q6[Decompress<br/>Batch]
+        Q6 --> Q7[Apply WHERE<br/>Filter]
+        Q7 --> Q8[Return<br/>Matching Rows]
+        Q5 --> Q3
+    end
+
+    classDef query fill:#BBDEFB,color:black
+    class Q1,Q2,Q3,Q4,Q5,Q6,Q7,Q8 query

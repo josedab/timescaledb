@@ -1,0 +1,104 @@
+%% TimescaleDB Architecture Overview
+%% Commit: 6b765f8d70a7d5db1396aa7b7ae5e7758f9c83e0
+
+graph TB
+    subgraph "User Layer"
+        SQL[SQL Queries]
+        APP[Application]
+    end
+
+    subgraph "PostgreSQL Core"
+        PARSER[Parser]
+        PLANNER[Standard Planner]
+        EXECUTOR[Executor]
+        STORAGE[Storage Engine]
+    end
+
+    subgraph "TimescaleDB Extension"
+        subgraph "Hook Layer"
+            PPH[post_parse_analyze_hook]
+            PH[planner_hook]
+            SRLH[set_rel_pathlist_hook]
+            PUH[ProcessUtility_hook]
+        end
+
+        subgraph "Core Layer (Apache 2.0)"
+            LOADER[Loader<br/>src/loader/]
+            EXT[Extension Manager<br/>src/extension.c]
+            HTABLE[Hypertable<br/>src/hypertable.c]
+            CHUNK[Chunk Manager<br/>src/chunk.c]
+            PLAN[Planner<br/>src/planner/]
+            CACHE[Cache<br/>src/cache.c]
+            CATALOG[Catalog<br/>src/ts_catalog/]
+            BGW[Background Workers<br/>src/bgw/]
+        end
+
+        subgraph "TSL Layer (Timescale License)"
+            COMPRESS[Compression<br/>tsl/src/compression/]
+            CAGG[Continuous Aggs<br/>tsl/src/continuous_aggs/]
+            POLICY[Policies<br/>tsl/src/bgw_policy/]
+            NODES[Custom Nodes<br/>tsl/src/nodes/]
+        end
+
+        CMF[Cross-Module Functions<br/>src/cross_module_fn.h]
+    end
+
+    subgraph "Storage Layer"
+        CHUNKS[(Chunks<br/>_timescaledb_internal)]
+        META[(Metadata<br/>_timescaledb_catalog)]
+    end
+
+    %% User connections
+    APP --> SQL
+    SQL --> PARSER
+
+    %% PostgreSQL flow
+    PARSER --> PPH
+    PPH --> LOADER
+    LOADER --> EXT
+
+    PARSER --> PLANNER
+    PLANNER --> PH
+    PH --> PLAN
+
+    PLANNER --> SRLH
+    SRLH --> PLAN
+
+    PARSER --> PUH
+    PUH --> HTABLE
+
+    %% Core layer connections
+    EXT --> CMF
+    PLAN --> CACHE
+    PLAN --> HTABLE
+    HTABLE --> CHUNK
+    CHUNK --> CATALOG
+    CACHE --> CATALOG
+
+    %% TSL connections
+    CMF --> COMPRESS
+    CMF --> CAGG
+    CMF --> POLICY
+    CMF --> NODES
+    POLICY --> BGW
+
+    %% Storage connections
+    CHUNK --> CHUNKS
+    CATALOG --> META
+    COMPRESS --> CHUNKS
+
+    %% Executor path
+    EXECUTOR --> NODES
+    NODES --> CHUNKS
+
+    classDef postgres fill:#336791,color:white
+    classDef apache fill:#D22128,color:white
+    classDef tsl fill:#FDB515,color:black
+    classDef storage fill:#2E7D32,color:white
+    classDef hook fill:#7B1FA2,color:white
+
+    class PARSER,PLANNER,EXECUTOR,STORAGE postgres
+    class LOADER,EXT,HTABLE,CHUNK,PLAN,CACHE,CATALOG,BGW,CMF apache
+    class COMPRESS,CAGG,POLICY,NODES tsl
+    class CHUNKS,META storage
+    class PPH,PH,SRLH,PUH hook

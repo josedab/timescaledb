@@ -1,0 +1,113 @@
+%% TimescaleDB Data Flow Diagrams
+%% Commit: 6b765f8d70a7d5db1396aa7b7ae5e7758f9c83e0
+
+%% INSERT Flow
+graph LR
+    subgraph "INSERT Path"
+        I1[INSERT Statement] --> I2[Parse & Analyze]
+        I2 --> I3[Planner Hook]
+        I3 --> I4[Hypertable Detection]
+        I4 --> I5{Chunk Exists?}
+        I5 -->|No| I6[Create Chunk]
+        I5 -->|Yes| I7[Route to Chunk]
+        I6 --> I7
+        I7 --> I8{Compressed?}
+        I8 -->|Yes| I9[Decompress<br/>Insert<br/>Recompress]
+        I8 -->|No| I10[Direct Insert]
+        I9 --> I11[Update CAGG<br/>Invalidation]
+        I10 --> I11
+    end
+
+---
+
+%% SELECT Flow
+graph LR
+    subgraph "SELECT Path"
+        S1[SELECT Statement] --> S2[Parse & Analyze]
+        S2 --> S3[Planner Hook]
+        S3 --> S4[Expand Hypertable]
+        S4 --> S5[Chunk Exclusion<br/>via WHERE]
+        S5 --> S6[Generate Paths]
+        S6 --> S7{Compressed<br/>Chunks?}
+        S7 -->|Yes| S8[DecompressChunk<br/>Node]
+        S7 -->|No| S9[Standard Scan]
+        S8 --> S10[ChunkAppend<br/>Runtime Filter]
+        S9 --> S10
+        S10 --> S11[Return Results]
+    end
+
+---
+
+%% Compression Flow
+graph TB
+    subgraph "Compression Path"
+        C1[compress_chunk<br/>Policy/Manual] --> C2[Lock Chunk]
+        C2 --> C3[Scan Rows]
+        C3 --> C4[Group by<br/>Segment Columns]
+        C4 --> C5[Sort by<br/>Order Columns]
+        C5 --> C6[Batch into<br/>1000-row Groups]
+        C6 --> C7[Apply Algorithms]
+
+        subgraph "Compression Algorithms"
+            C7 --> CA1[DeltaDelta<br/>Timestamps]
+            C7 --> CA2[Gorilla<br/>Floats]
+            C7 --> CA3[Dictionary<br/>Strings]
+            C7 --> CA4[Array<br/>Other]
+        end
+
+        CA1 --> C8[Store Compressed<br/>Segment]
+        CA2 --> C8
+        CA3 --> C8
+        CA4 --> C8
+        C8 --> C9[Update Metadata]
+        C9 --> C10[Drop Original<br/>Chunk Data]
+    end
+
+---
+
+%% Continuous Aggregate Flow
+graph TB
+    subgraph "Continuous Aggregate Path"
+        subgraph "Data Change"
+            CA1[INSERT/UPDATE/DELETE] --> CA2[Identify Affected<br/>Time Buckets]
+            CA2 --> CA3[Write to<br/>Invalidation Log]
+        end
+
+        subgraph "Refresh (Manual/Policy)"
+            CA4[Refresh Request] --> CA5[Read Invalidation<br/>Log]
+            CA5 --> CA6[Determine Buckets<br/>to Refresh]
+            CA6 --> CA7[Execute Aggregate<br/>Query on Source]
+            CA7 --> CA8[MERGE into<br/>Materialization]
+            CA8 --> CA9[Clear Processed<br/>Invalidations]
+        end
+
+        subgraph "Query"
+            CA10[Query CAGG] --> CA11{Real-time?}
+            CA11 -->|Yes| CA12[Combine Materialized<br/>+ Recent Data]
+            CA11 -->|No| CA13[Return<br/>Materialized Only]
+        end
+    end
+
+---
+
+%% Background Job Flow
+graph LR
+    subgraph "Background Job Path"
+        B1[Scheduler Process<br/>ts_bgw_scheduler_main] --> B2[Check Job<br/>Schedule]
+        B2 --> B3{Job Due?}
+        B3 -->|Yes| B4[Launch Worker]
+        B3 -->|No| B5[Sleep 1s]
+        B5 --> B2
+        B4 --> B6[Execute Job<br/>Function]
+        B6 --> B7[Update Job<br/>Statistics]
+        B7 --> B8[Schedule<br/>Next Run]
+        B8 --> B2
+
+        subgraph "Job Types"
+            B6 --> JT1[Compression Policy]
+            B6 --> JT2[Retention Policy]
+            B6 --> JT3[CAGG Refresh]
+            B6 --> JT4[Reorder Policy]
+            B6 --> JT5[Custom Procedure]
+        end
+    end
