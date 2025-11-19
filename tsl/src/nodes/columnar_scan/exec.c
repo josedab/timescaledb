@@ -549,4 +549,14 @@ columnar_scan_explain(CustomScanState *node, List *ancestors, ExplainState *es)
 								es);
 		}
 	}
+
+	/*
+	 * Always show the number of columns being decompressed vs total columns.
+	 * This helps users understand the benefit of lazy column decompression
+	 * by showing how many columns are actually decompressed for this query.
+	 */
+	int total_columns = dcontext->uncompressed_chunk_tdesc->natts;
+	int decompressed_columns = dcontext->num_data_columns;
+	ExplainPropertyInteger("Decompressed Columns", NULL, decompressed_columns, es);
+	ExplainPropertyInteger("Total Columns", NULL, total_columns, es);
 }
