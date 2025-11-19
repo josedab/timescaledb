@@ -10,6 +10,7 @@ set(SOURCES
     chunk_index.c
     chunk_insert_state.c
     chunk_scan.c
+    chunk_stats_cache.c
     chunk_tuple_routing.c
     constraint.c
     cross_module_fn.c
