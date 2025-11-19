@@ -29,6 +29,28 @@ CREATE OR REPLACE FUNCTION @extschema@.remove_retention_policy(
 AS '@MODULE_PATHNAME@', 'ts_policy_retention_remove'
 LANGUAGE C VOLATILE STRICT;
 
+/* chunk precreation policy */
+-- Add a chunk precreation policy to a hypertable.
+-- The buffer_count determines the number of chunks to pre-create
+-- ahead of time to avoid latency spikes during insertion.
+CREATE OR REPLACE FUNCTION @extschema@.add_chunk_precreation_policy(
+       relation REGCLASS,
+       buffer_count INTEGER = 4,
+       schedule_interval INTERVAL = NULL,
+       if_not_exists BOOL = false,
+       initial_start TIMESTAMPTZ = NULL,
+       timezone TEXT = NULL
+)
+RETURNS INTEGER AS '@MODULE_PATHNAME@', 'ts_policy_chunk_precreation_add'
+LANGUAGE C VOLATILE;
+
+CREATE OR REPLACE FUNCTION @extschema@.remove_chunk_precreation_policy(
+    relation REGCLASS,
+    if_exists BOOL = false
+) RETURNS BOOL
+AS '@MODULE_PATHNAME@', 'ts_policy_chunk_precreation_remove'
+LANGUAGE C VOLATILE STRICT;
+
 /* reorder policy */
 CREATE OR REPLACE FUNCTION @extschema@.add_reorder_policy(
     hypertable REGCLASS,

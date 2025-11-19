@@ -10,6 +10,14 @@ CREATE OR REPLACE FUNCTION _timescaledb_functions.policy_retention_check(config 
 RETURNS void AS '@MODULE_PATHNAME@', 'ts_policy_retention_check'
 LANGUAGE C;
 
+CREATE OR REPLACE PROCEDURE _timescaledb_functions.policy_chunk_precreation(job_id INTEGER, config JSONB)
+AS '@MODULE_PATHNAME@', 'ts_policy_chunk_precreation_proc'
+LANGUAGE C;
+
+CREATE OR REPLACE FUNCTION _timescaledb_functions.policy_chunk_precreation_check(config JSONB)
+RETURNS void AS '@MODULE_PATHNAME@', 'ts_policy_chunk_precreation_check'
+LANGUAGE C;
+
 CREATE OR REPLACE PROCEDURE _timescaledb_functions.policy_reorder(job_id INTEGER, config JSONB)
 AS '@MODULE_PATHNAME@', 'ts_policy_reorder_proc'
 LANGUAGE C;

@@ -43,6 +43,10 @@ CROSSMODULE_WRAPPER(policy_retention_add);
 CROSSMODULE_WRAPPER(policy_retention_proc);
 CROSSMODULE_WRAPPER(policy_retention_check);
 CROSSMODULE_WRAPPER(policy_retention_remove);
+CROSSMODULE_WRAPPER(policy_chunk_precreation_add);
+CROSSMODULE_WRAPPER(policy_chunk_precreation_proc);
+CROSSMODULE_WRAPPER(policy_chunk_precreation_check);
+CROSSMODULE_WRAPPER(policy_chunk_precreation_remove);
 
 CROSSMODULE_WRAPPER(job_add);
 CROSSMODULE_WRAPPER(job_delete);
@@ -344,6 +348,10 @@ TSDLLEXPORT CrossModuleFunctions ts_cm_functions_default = {
 	.policy_retention_proc = error_no_default_fn_pg_community,
 	.policy_retention_check = error_no_default_fn_pg_community,
 	.policy_retention_remove = error_no_default_fn_pg_community,
+	.policy_chunk_precreation_add = error_no_default_fn_pg_community,
+	.policy_chunk_precreation_proc = error_no_default_fn_pg_community,
+	.policy_chunk_precreation_check = error_no_default_fn_pg_community,
+	.policy_chunk_precreation_remove = error_no_default_fn_pg_community,
 
 	.job_add = error_no_default_fn_pg_community,
 	.job_alter = error_no_default_fn_pg_community,

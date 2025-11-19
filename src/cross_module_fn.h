@@ -60,6 +60,10 @@ typedef struct CrossModuleFunctions
 	PGFunction policy_retention_proc;
 	PGFunction policy_retention_check;
 	PGFunction policy_retention_remove;
+	PGFunction policy_chunk_precreation_add;
+	PGFunction policy_chunk_precreation_proc;
+	PGFunction policy_chunk_precreation_check;
+	PGFunction policy_chunk_precreation_remove;
 
 	PGFunction policies_add;
 	PGFunction policies_remove;

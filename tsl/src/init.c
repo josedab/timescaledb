@@ -12,6 +12,7 @@
 #include "bgw_policy/job.h"
 #include "bgw_policy/job_api.h"
 #include "bgw_policy/policies_v2.h"
+#include "bgw_policy/precreation_api.h"
 #include "bgw_policy/process_hyper_inval_api.h"
 #include "bgw_policy/reorder_api.h"
 #include "bgw_policy/retention_api.h"
@@ -99,6 +100,10 @@ CrossModuleFunctions tsl_cm_functions = {
 	.policy_retention_proc = policy_retention_proc,
 	.policy_retention_check = policy_retention_check,
 	.policy_retention_remove = policy_retention_remove,
+	.policy_chunk_precreation_add = policy_chunk_precreation_add,
+	.policy_chunk_precreation_proc = policy_chunk_precreation_proc,
+	.policy_chunk_precreation_check = policy_chunk_precreation_check,
+	.policy_chunk_precreation_remove = policy_chunk_precreation_remove,
 
 	.job_add = job_add,
 	.job_alter = job_alter,
