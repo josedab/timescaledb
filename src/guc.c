@@ -202,6 +202,10 @@ DebugRequireOption ts_guc_debug_require_batch_sorted_merge = false;
 bool ts_guc_debug_compression_path_info = false;
 bool ts_guc_enable_rowlevel_compression_locking = false;
 
+/* Parallel compression settings */
+TSDLLEXPORT int ts_guc_compression_workers = 4;
+TSDLLEXPORT int ts_guc_compression_parallel_threshold = 100000;
+
 static bool ts_guc_enable_hypertable_create = true;
 static bool ts_guc_enable_hypertable_compression = true;
 static bool ts_guc_enable_cagg_create = true;
@@ -1315,6 +1319,34 @@ _guc_init(void)
 							 /* check_hook= */ NULL,
 							 /* assign_hook= */ NULL,
 							 /* show_hook= */ NULL);
+
+	DefineCustomIntVariable(/* name= */ MAKE_EXTOPTION("compression_workers"),
+							/* short_desc= */ "Number of parallel workers for compression",
+							/* long_desc= */ "Number of background workers to use for parallel "
+											 "chunk compression. Set to 1 for serial compression.",
+							/* valueAddr= */ &ts_guc_compression_workers,
+							/* bootValue= */ 4,
+							/* minValue= */ 1,
+							/* maxValue= */ 32,
+							/* context= */ PGC_USERSET,
+							/* flags= */ 0,
+							/* check_hook= */ NULL,
+							/* assign_hook= */ NULL,
+							/* show_hook= */ NULL);
+
+	DefineCustomIntVariable(/* name= */ MAKE_EXTOPTION("compression_parallel_threshold"),
+							/* short_desc= */ "Minimum rows for parallel compression",
+							/* long_desc= */ "Chunks with fewer rows than this threshold will be "
+											 "compressed serially even if compression_workers > 1.",
+							/* valueAddr= */ &ts_guc_compression_parallel_threshold,
+							/* bootValue= */ 100000,
+							/* minValue= */ 1000,
+							/* maxValue= */ INT_MAX,
+							/* context= */ PGC_USERSET,
+							/* flags= */ 0,
+							/* check_hook= */ NULL,
+							/* assign_hook= */ NULL,
+							/* show_hook= */ NULL);
 
 #ifdef USE_TELEMETRY
 	DefineCustomStringVariable(/* name= */ "timescaledb_telemetry.cloud",

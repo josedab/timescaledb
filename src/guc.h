@@ -147,6 +147,10 @@ extern TSDLLEXPORT DebugRequireOption ts_guc_debug_require_vector_agg;
 extern TSDLLEXPORT bool ts_guc_debug_compression_path_info;
 extern TSDLLEXPORT bool ts_guc_enable_rowlevel_compression_locking;
 
+/* Parallel compression settings */
+extern TSDLLEXPORT int ts_guc_compression_workers;
+extern TSDLLEXPORT int ts_guc_compression_parallel_threshold;
+
 extern TSDLLEXPORT DebugRequireOption ts_guc_debug_require_batch_sorted_merge;
 
 extern TSDLLEXPORT bool ts_guc_debug_allow_cagg_with_deprecated_funcs;

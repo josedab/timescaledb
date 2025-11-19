@@ -39,6 +39,7 @@
 #include "cache.h"
 #include "chunk.h"
 #include "compression.h"
+#include "compression_parallel.h"
 #include "compression_storage.h"
 #include "create.h"
 #include "debug_point.h"
@@ -484,7 +485,46 @@ compress_chunk_impl(Oid hypertable_relid, Oid chunk_relid)
 
 	before_size = ts_relation_size_impl(cxt.srcht_chunk->table_id);
 
-	cstat = compress_chunk(cxt.srcht_chunk->table_id, compress_ht_chunk->table_id, insert_options);
+	/* Check if parallel compression should be used */
+	if (should_use_parallel_compression(cxt.srcht_chunk->table_id))
+	{
+		ParallelCompressionResult parallel_result;
+
+		ereport(DEBUG1,
+				(errmsg("using parallel compression with %d workers for chunk \"%s.%s\"",
+						ts_guc_compression_workers,
+						NameStr(cxt.srcht_chunk->fd.schema_name),
+						NameStr(cxt.srcht_chunk->fd.table_name))));
+
+		parallel_result = tsl_compress_chunk_parallel(cxt.srcht_chunk->table_id,
+													  compress_ht_chunk->table_id,
+													  ts_guc_compression_workers,
+													  insert_options);
+
+		if (parallel_result.success)
+		{
+			cstat.rowcnt_pre_compression = parallel_result.rowcnt_pre_compression;
+			cstat.rowcnt_post_compression = parallel_result.rowcnt_post_compression;
+			cstat.rowcnt_frozen = parallel_result.rowcnt_frozen;
+		}
+		else
+		{
+			/* Fall back to serial compression on failure */
+			ereport(WARNING,
+					(errmsg("parallel compression failed, falling back to serial compression"),
+					 errdetail("%s", parallel_result.error_message)));
+			cstat = compress_chunk(cxt.srcht_chunk->table_id,
+								   compress_ht_chunk->table_id,
+								   insert_options);
+		}
+	}
+	else
+	{
+		cstat = compress_chunk(cxt.srcht_chunk->table_id,
+							   compress_ht_chunk->table_id,
+							   insert_options);
+	}
+
 	after_size = ts_relation_size_impl(compress_ht_chunk->table_id);
 
 	if (cxt.srcht->range_space)

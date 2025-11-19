@@ -127,6 +127,7 @@ if(CMAKE_BUILD_TYPE MATCHES Debug)
     compression_hypertable.sql
     compression_merge.sql
     compression_indexscan.sql
+    compression_parallel.sql
     compression_segment_meta.sql
     compression_sorted_merge_columns.sql
     compression_sorted_merge_filter.sql
@@ -210,6 +211,7 @@ set(SOLO_TESTS
     scheduler_fixed
     compress_bgw_reorder_drop_chunks
     compression_ddl
+    compression_parallel
     cagg_bgw
     cagg_ddl-${PG_VERSION_MAJOR}
     cagg_dump
